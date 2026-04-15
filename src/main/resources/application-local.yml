@@ -1,0 +1,11 @@
+spring:
+  config:
+    activate:
+      on-profile: local
+
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://localhost:27017/payment_db}
+
+server:
+  port: ${SERVER_PORT:8084}
