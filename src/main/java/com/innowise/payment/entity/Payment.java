@@ -5,6 +5,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.*;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -16,8 +17,8 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 @CompoundIndexes({
-        @CompoundIndex(name = "user_idx", def = "{'userId': 1}"),
-        @CompoundIndex(name = "order_idx", def = "{'orderId': 1}"),
+        @CompoundIndex(name = "user_idx", def = "{'user_id': 1}"),
+        @CompoundIndex(name = "order_idx", def = "{'order_id': 1}"),
         @CompoundIndex(name = "status_idx", def = "{'status': 1}"),
         @CompoundIndex(name = "timestamp_idx", def = "{'timestamp': 1}")
 })
@@ -36,6 +37,6 @@ public class Payment {
 
     private LocalDateTime timestamp;
 
-    @Field("payment_amount")
+    @Field(value = "payment_amount", targetType = FieldType.DECIMAL128)
     private BigDecimal paymentAmount;
 }

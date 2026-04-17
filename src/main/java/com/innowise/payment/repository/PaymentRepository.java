@@ -17,8 +17,8 @@ public interface PaymentRepository extends MongoRepository<Payment, String> {
     List<Payment> findByStatus(PaymentStatus status);
 
     @Aggregation(pipeline = {
-            "{ $match: { userId: ?0, timestamp: { $gte: ?1, $lte: ?2 } } }",
-            "{ $group: { _id: null, total: { $sum: '$paymentAmount' } } }"
+            "{ $match: { user_id: ?0, timestamp: { $gte: ?1, $lte: ?2 } } }",
+            "{ $group: { _id: null, total: { $sum: '$payment_amount' } } }"
     })
     List<AggregationResult> getTotalByUserAndDateRange(Long userId,
                                                        LocalDateTime from,
@@ -26,7 +26,7 @@ public interface PaymentRepository extends MongoRepository<Payment, String> {
 
     @Aggregation(pipeline = {
             "{ $match: { timestamp: { $gte: ?0, $lte: ?1 } } }",
-            "{ $group: { _id: null, total: { $sum: '$paymentAmount' } } }"
+            "{ $group: { _id: null, total: { $sum: '$payment_amount' } } }"
     })
     List<AggregationResult> getTotalForAllUsers(LocalDateTime from,
                                                 LocalDateTime to);
