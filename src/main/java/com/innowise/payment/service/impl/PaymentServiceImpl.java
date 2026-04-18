@@ -5,6 +5,8 @@ import com.innowise.payment.dto.CreatePaymentRequest;
 import com.innowise.payment.dto.PaymentDto;
 import com.innowise.payment.entity.Payment;
 import com.innowise.payment.entity.PaymentStatus;
+import com.innowise.payment.kafka.dto.CreatePaymentEvent;
+import com.innowise.payment.kafka.producer.PaymentKafkaProducer;
 import com.innowise.payment.mapper.PaymentMapper;
 import com.innowise.payment.repository.AggregationResult;
 import com.innowise.payment.repository.PaymentRepository;
@@ -23,6 +25,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentRepository repository;
     private final PaymentMapper mapper;
     private final RandomOrgClient randomOrgClient;
+    private final PaymentKafkaProducer paymentKafkaProducer;
 
 
     @Override
@@ -37,6 +40,17 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setTimestamp(LocalDateTime.now());
 
         Payment saved = repository.save(payment);
+
+        CreatePaymentEvent event = new CreatePaymentEvent(
+                saved.getId(),
+                saved.getOrderId(),
+                saved.getUserId(),
+                saved.getPaymentAmount(),
+                saved.getStatus().name()
+        );
+
+        paymentKafkaProducer.sendCreatePaymentEvent(event);
+
         return mapper.toDto(saved);
     }
 
