@@ -1,6 +1,7 @@
 package com.innowise.payment.client;
 
 import com.innowise.payment.config.RandomOrgProperties;
+import com.innowise.payment.exception.RandomNumberException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -21,7 +22,7 @@ public class RandomOrgClient {
                 .block();
 
         if (response == null || response.isBlank()) {
-            throw new IllegalStateException("Random.org returned empty response");
+            throw new RandomNumberException("Random.org returned empty response");
         }
         return Integer.parseInt(response.trim());
 

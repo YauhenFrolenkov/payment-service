@@ -16,5 +16,8 @@ spring:
 randomorg:
     url: ${RANDOM_ORG_URL:https://www.random.org/integers/?num=1&min=1&max=100&col=1&base=10&format=plain&rnd=new}
 
+jwt:
+  secret: ${JWT_SECRET:superSecretKeyThatIsLongEnoughForJwt123456789}
+
 server:
   port: ${SERVER_PORT:8084}
