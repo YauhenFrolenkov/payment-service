@@ -16,25 +16,23 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@CompoundIndexes({
-        @CompoundIndex(name = "user_idx", def = "{'user_id': 1}"),
-        @CompoundIndex(name = "order_idx", def = "{'order_id': 1}"),
-        @CompoundIndex(name = "status_idx", def = "{'status': 1}"),
-        @CompoundIndex(name = "timestamp_idx", def = "{'timestamp': 1}")
-})
 public class Payment {
 
     @Id
     private String id;
 
+    @Indexed
     @Field("order_id")
     private Long orderId;
 
+    @Indexed
     @Field("user_id")
     private Long userId;
 
+    @Indexed
     private PaymentStatus status;
 
+    @Indexed
     private LocalDateTime timestamp;
 
     @Field(value = "payment_amount", targetType = FieldType.DECIMAL128)
