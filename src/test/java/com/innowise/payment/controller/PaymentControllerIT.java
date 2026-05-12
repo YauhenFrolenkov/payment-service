@@ -4,14 +4,26 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.innowise.payment.dto.CreatePaymentRequest;
+import com.innowise.payment.kafka.dto.CreatePaymentEvent;
 import com.innowise.payment.security.JwtProvider;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
+import org.springframework.kafka.core.ConsumerFactory;
+import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.support.serializer.JsonDeserializer;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -24,8 +36,12 @@ import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
 
 import java.math.BigDecimal;
+import java.util.Map;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -33,6 +49,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
+@Import({
+        PaymentControllerIT.KafkaTestConsumerConfig.class,
+        PaymentControllerIT.TestKafkaListener.class
+})
 @Testcontainers
 class PaymentControllerIT {
 
@@ -61,6 +81,8 @@ class PaymentControllerIT {
     @Autowired
     private ObjectMapper objectMapper;
 
+    private static volatile CreatePaymentEvent receivedEvent;
+
     private static WireMockServer wireMockServer;
 
     @BeforeAll
@@ -73,6 +95,63 @@ class PaymentControllerIT {
     @AfterAll
     static void stopWireMock() {
         wireMockServer.stop();
+    }
+
+    @BeforeEach
+    void reset() {
+        receivedEvent = null;
+    }
+
+    @TestConfiguration
+    static class KafkaTestConsumerConfig {
+
+        @Bean
+        public ConsumerFactory<String, CreatePaymentEvent> consumerFactory() {
+
+            JsonDeserializer<CreatePaymentEvent> deserializer =
+                    new JsonDeserializer<>(CreatePaymentEvent.class);
+
+            deserializer.addTrustedPackages("*");
+
+            return new DefaultKafkaConsumerFactory<>(
+                    Map.of(
+                            ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                            kafka.getBootstrapServers(),
+
+                            ConsumerConfig.GROUP_ID_CONFIG,
+                            "test-group",
+
+                            ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
+                            "earliest"
+                    ),
+                    new StringDeserializer(),
+                    deserializer
+            );
+        }
+
+        @Bean
+        public ConcurrentKafkaListenerContainerFactory<String, CreatePaymentEvent>
+        kafkaListenerContainerFactory() {
+
+            ConcurrentKafkaListenerContainerFactory<String, CreatePaymentEvent> factory =
+                    new ConcurrentKafkaListenerContainerFactory<>();
+
+            factory.setConsumerFactory(consumerFactory());
+
+            return factory;
+        }
+    }
+
+    static class TestKafkaListener {
+
+        @KafkaListener(
+                topics = "create-payment",
+                groupId = "test-group",
+                containerFactory = "kafkaListenerContainerFactory"
+        )
+        public void listen(CreatePaymentEvent event) {
+            receivedEvent = event;
+        }
     }
 
     @Test
@@ -98,5 +177,11 @@ class PaymentControllerIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
+
+        await().untilAsserted(() -> {
+            assertNotNull(receivedEvent);
+            assertEquals(10L, receivedEvent.getUserId());
+            assertEquals(1L, receivedEvent.getOrderId());
+        });
     }
 }

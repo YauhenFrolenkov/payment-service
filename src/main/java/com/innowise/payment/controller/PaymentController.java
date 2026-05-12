@@ -21,6 +21,11 @@ public class PaymentController {
 
     private final PaymentService paymentService;
 
+    /**
+     * Creates a new payment for the given order.
+     * Payment status is determined by an external random number API.
+     * Publishes a CREATE_PAYMENT event to Kafka after successful creation.
+     */
     @PostMapping
     public PaymentDto createPayment(@Valid @RequestBody CreatePaymentRequest request) {
         return paymentService.createPayment(request);

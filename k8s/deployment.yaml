@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: payment-service
-          image: api-gateway-payment-service:latest
+          image: payment-service:latest
           imagePullPolicy: Never
 
           ports:
@@ -34,7 +34,10 @@ spec:
               value: kafka:9092
 
             - name: JWT_SECRET
-              value: superSecretKeyThatIsLongEnoughForJwt123456789
+              valueFrom:
+                secretKeyRef:
+                  name: payment-service-secret
+                  key: jwt-secret
 
             - name: RANDOM_ORG_URL
               value: https://www.random.org/integers/?num=1&min=1&max=100&col=1&base=10&format=plain&rnd=new
